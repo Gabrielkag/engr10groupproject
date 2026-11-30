@@ -63,6 +63,85 @@ NUMERIC_COLUMNS = ["quantity", "unit_price", "total_price",
                    "account_age_days"]
 
 # ---------------------------------------------------------------
+# Trend analysis settings
+# ---------------------------------------------------------------
+MOVING_AVERAGE_WINDOW = 3   # months averaged together in the trend line
+UNUSUAL_Z_SCORE = 1.5       # months further than this from the mean get flagged
+
+# ---------------------------------------------------------------
+# Clustering (k-means) settings
+# ---------------------------------------------------------------
+DEFAULT_K = 4               # number of shopper types (chosen with the elbow chart)
+K_MIN = 2                   # smallest k tried in the elbow method
+K_MAX = 8                   # largest k tried in the elbow method
+
+# One row per customer is described by these numbers. We leave out
+# account_age_days and days_since_last_purchase on purpose: the generator
+# made them random, so they would only add noise to the clusters.
+CLUSTER_FEATURES = ["total_spend", "n_orders", "items_per_order",
+                    "avg_item_price", "avg_satisfaction", "return_rate",
+                    "electronics_share"]
+
+# Friendly labels for the cluster features (used in charts and tables)
+FEATURE_LABELS = {
+    "total_spend": "Total spend ($)",
+    "n_orders": "Shopping trips",
+    "items_per_order": "Items per trip",
+    "avg_item_price": "Average item price ($)",
+    "avg_satisfaction": "Average satisfaction (1-5)",
+    "return_rate": "Return rate",
+    "electronics_share": "Share of Electronics",
+}
+
+# Each shopper type: emoji + a one-line description (a dictionary of dictionaries)
+SHOPPER_TYPES = {
+    "The Big Spender": {"emoji": "💎",
+                        "description": "You shop often, fill your cart and spend the most."},
+    "The Tech Lover": {"emoji": "🎧",
+                       "description": "Gadgets are your thing - a big share of your cart is Electronics."},
+    "The Serial Returner": {"emoji": "🔄",
+                            "description": "You're picky! If it's not perfect, back it goes."},
+    "The Bulk Buyer": {"emoji": "🛒",
+                       "description": "Few trips, but you stock up every time."},
+    "The Frequent Shopper": {"emoji": "🏃",
+                             "description": "You're always popping in for a few things."},
+    "The Happy Customer": {"emoji": "😊",
+                           "description": "Easy to please - you love what you buy and rarely return it."},
+    "The Casual Browser": {"emoji": "🌱",
+                           "description": "You shop now and then and keep it simple."},
+}
+
+# How far (in standard deviations) a cluster's average must be above the
+# overall average before we give it that name.
+STRONG_DIFFERENCE = 0.75
+CLEAR_DIFFERENCE = 0.5
+
+# ---------------------------------------------------------------
+# Prediction settings
+# ---------------------------------------------------------------
+TEST_SIZE = 0.25            # 25% of rows are kept aside to test the models
+TREE_MAX_DEPTH = 4          # shallow tree = readable diagram, less overfitting
+# Every leaf must contain 300+ rows. With smaller leaves (we tried 50) the
+# tree made tiny branches on random noise - e.g. a 55-row leaf of cheap
+# items - and gave a 1-star shopper only a 24% return chance instead of ~40%.
+TREE_MIN_LEAF = 300
+RETURN_THRESHOLD = 0.30     # predict "returned" when the chance is 30% or more
+
+# Columns the decision tree uses to predict was_returned.
+# days_since_last_purchase is included on purpose: it is random, so the
+# tree should give it (almost) zero importance - a nice sanity check.
+TREE_NUMERIC_FEATURES = ["customer_satisfaction", "unit_price", "quantity",
+                         "days_since_last_purchase"]
+TREE_CATEGORY_FEATURES = ["category", "purchase_channel", "age_group", "location"]
+
+# ---------------------------------------------------------------
+# Quiz settings
+# ---------------------------------------------------------------
+FAVORITE_CATEGORY_SHARE = 0.30  # assume 30% of a quiz-taker's items are their favorite category
+TYPICAL_QUANTITY = 2            # average quantity per item line (quantity is 1, 2 or 3)
+TYPICAL_DAYS_SINCE = 90         # middle of the 0-180 range (random column)
+
+# ---------------------------------------------------------------
 # Upload settings
 # ---------------------------------------------------------------
 ALLOWED_UPLOAD_TYPES = ["csv", "json", "txt"]

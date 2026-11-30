@@ -10,7 +10,6 @@ run exactly the same steps.
 
 import io
 
-import numpy as np
 import pandas as pd
 
 from config import (
