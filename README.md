@@ -82,7 +82,7 @@ from `config.py`, so all three of us get identical clusters and predictions.
 
 | Team member | Contributions |
 |---|---|
-| Isioma | Data cleaning notebook (missing values, outlier test, cleaned dataset) · *add more* |
+| Isioma | Data cleaning notebook (date conversion, "No Membership" fix for 3,007 values, outlier test) and the cleaned dataset everyone used · Raw data file for the Data page before/after demo · AI prompts log · AI reflection · Presents the Home and Data pages |
 | Gabe | *fill in* |
 | Jeffrey | *fill in* |
 
