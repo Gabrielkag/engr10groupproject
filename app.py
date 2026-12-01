@@ -179,6 +179,181 @@ def show_figure(fig):
 # ---------------------------------------------------------------
 # Pages
 # ---------------------------------------------------------------
+def show_home_page(df):
+    """
+    Draw the Home page: title, team, project description and KPI tiles.
+
+    Parameters:
+        df (pandas.DataFrame): the cleaned dataset.
+
+    Returns:
+        None
+    """
+    st.title("🛒 Consumer Purchasing Patterns")
+    st.markdown("### ENGR 010 · Data Analysis and Pattern Recognition Platform")
+    st.write("**Team:** Isioma · Gabe · Jeffrey")
+
+    st.write(
+        "We analysed two years of shopping data (14,556 items bought by 995 "
+        "customers) to find out **who buys what, how, and why**. The app cleans "
+        "the data, lets you explore it with an interactive dashboard, groups "
+        "customers into shopper types with **k-means clustering**, predicts "
+        "returns with a **decision tree** and prices with **linear regression**, "
+        "and then uses all three models to tell *you* what kind of shopper you are.")
+
+    kpis = stats_analysis.calculate_kpis(df)
+    tiles = st.columns(5)
+    tiles[0].metric("Total revenue", f"${kpis['total_revenue']:,.0f}")
+    tiles[1].metric("Items sold", f"{kpis['transactions']:,}")
+    tiles[2].metric("Customers", f"{kpis['customers']:,}")
+    tiles[3].metric("Avg satisfaction", f"{kpis['avg_satisfaction']:.2f} / 5")
+    tiles[4].metric("Return rate", f"{kpis['return_rate'] * 100:.1f}%")
+
+    st.subheader("What's in the app")
+    st.markdown(
+        "| Page | What it shows |\n"
+        "|---|---|\n"
+        "| 📂 **Data** | Cleaning steps, missing values, outlier test, upload your own CSV/JSON/TXT |\n"
+        "| 📊 **Explore** | Interactive dashboard with filters, trends, correlations |\n"
+        "| 👥 **Segments** | k-means clustering into shopper types + elbow method |\n"
+        "| 🔮 **Predictions** | Decision tree (returns) and regression (prices) |\n"
+        "| 🛍️ **Shopper Quiz** | Find out what kind of shopper *you* are |\n"
+        "| 💡 **Insights** | Our key findings, with the numbers behind them |")
+    st.info("👈 Pick a page in the sidebar. Short on time? Jump straight to the "
+            "**Shopper Quiz**.")
+
+
+def show_insights_page(df):
+    """
+    Draw the Insights page: our key findings, each with numbers calculated
+    from the data and a supporting chart.
+
+    Parameters:
+        df (pandas.DataFrame): the cleaned dataset.
+
+    Returns:
+        None
+    """
+    st.title("💡 Key insights")
+    st.write("Every number below is calculated live from the data, not typed in by hand.")
+    numbers = stats_analysis.insight_numbers(df)
+
+    # --- 1. Satisfaction drives returns ---------------------------
+    return_ratio = numbers["return_low_rating"] / numbers["return_high_rating"]
+    st.subheader(f"1. Unhappy customers return {return_ratio:.0f}× more")
+    left, right = st.columns([3, 2])
+    with left:
+        rates = numbers["returns_by_rating"]
+        show_figure(visuals.simple_bar_chart(
+            list(rates.index), list(rates.values), "Return rate by star rating",
+            "% of items returned", "{:.1f}%", highlight=[1, 2]))
+    with right:
+        st.write(f"Items rated 1-2 stars are returned **{numbers['return_low_rating']:.1f}%** "
+                 f"of the time, vs **{numbers['return_high_rating']:.1f}%** for 3-5 stars "
+                 f"(correlation {numbers['satisfaction_return_corr']:.2f}). Our decision "
+                 "tree discovered this on its own: satisfaction makes up almost all of "
+                 "its decisions.")
+
+    # --- 2. Membership discounts ---------------------------------
+    st.subheader("2. Our regression found the hidden membership discounts")
+    regression = get_regression()
+    left, right = st.columns([3, 2])
+    with left:
+        show_figure(visuals.discount_comparison_chart(regression["coefficients"]))
+    with right:
+        found = {}
+        for _, row in regression["coefficients"].iterrows():
+            found[row["input"]] = -row["price_effect_%"]
+        st.write(f"Without being told, the regression estimated discounts of "
+                 f"**{found['Membership: Bronze']:.1f}% / {found['Membership: Silver']:.1f}% / "
+                 f"{found['Membership: Gold']:.1f}% / {found['Membership: Platinum']:.1f}%** "
+                 "for Bronze / Silver / Gold / Platinum. The generator script used "
+                 "2 / 5 / 8 / 12%. (R² = "
+                 f"{regression['r2']:.3f})")
+
+    # --- 3. Holiday sales -----------------------------------------
+    st.subheader("3. Everything is cheaper in November and December")
+    left, right = st.columns([3, 2])
+    with left:
+        holiday = numbers["holiday_table"].sort_values("change_%")
+        show_figure(visuals.simple_bar_chart(
+            list(holiday.index), list(holiday["change_%"]),
+            "Nov/Dec price vs rest of year", "Price change (%)", "{:.1f}%"))
+    with right:
+        st.write(f"Every category is between **{abs(numbers['holiday_max_change']):.1f}%** and "
+                 f"**{abs(numbers['holiday_min_change']):.1f}%** cheaper in Nov/Dec. Holiday "
+                 "months also sell more items: see the trend chart on the Explore page.")
+
+    # --- 4. Income and basket size --------------------------------
+    st.subheader("4. Higher income → bigger baskets")
+    left, right = st.columns([3, 2])
+    with left:
+        income = stats_analysis.compare_groups(df, "income_bracket", INCOME_ORDER)
+        show_figure(visuals.simple_bar_chart(
+            list(income.index), list(income["items_per_order"]),
+            "Items per shopping trip by income", "Items per trip", "{:.2f}"))
+    with right:
+        ratio = numbers["items_high_income"] / numbers["items_low_income"]
+        st.write(f"Shoppers earning 100K+ buy **{numbers['items_high_income']:.2f}** items per "
+                 f"trip vs **{numbers['items_low_income']:.2f}** for 0-25K: about "
+                 f"{ratio:.1f}× as many.")
+
+    # --- 5. Age and payment ---------------------------------------
+    st.subheader("5. Under 45? You probably pay with your phone")
+    left, right = st.columns([3, 2])
+    with left:
+        payment = stats_analysis.percent_crosstab(df, "age_group", "payment_method", AGE_ORDER)
+        show_figure(visuals.stacked_percent_bar(payment, "Payment method by age group",
+                                                "Age group"))
+    with right:
+        st.write(f"**{numbers['mobile_young']:.0f}%** of purchases by 18-44 year-olds use "
+                 f"mobile payment, vs only **{numbers['mobile_older']:.0f}%** for 45+, who "
+                 "prefer credit and debit cards.")
+
+    # --- 6. Location and channel ----------------------------------
+    st.subheader("6. Where you live changes how you shop")
+    left, right = st.columns([3, 2])
+    with left:
+        channel = stats_analysis.percent_crosstab(df, "location", "purchase_channel",
+                                                  LOCATION_ORDER)
+        st.plotly_chart(visuals.interactive_grouped_bar(channel, "Purchase channel by location",
+                                                        "Location", "Channel"),
+                        width="stretch")
+    with right:
+        st.write(f"Rural shoppers phone in **{numbers['phone_rural']:.0f}%** of orders "
+                 f"(vs {numbers['phone_other']:.0f}% elsewhere). Suburban shoppers go "
+                 f"in-store most: **{numbers['instore_suburban']:.0f}%** vs "
+                 f"{numbers['instore_urban']:.0f}% for urban.")
+
+    # --- 7. Shopper types -----------------------------------------
+    st.subheader("7. Big Spenders bring in a big share of revenue")
+    customers = get_segmentation(DEFAULT_K)["customers"]
+    spend_by_type = customers.groupby("shopper_type")["total_spend"].sum()
+    share_by_type = spend_by_type / spend_by_type.sum() * 100
+    count_share = customers["shopper_type"].value_counts(normalize=True) * 100
+    left, right = st.columns([3, 2])
+    with left:
+        share_by_type = share_by_type.sort_values(ascending=False)
+        show_figure(visuals.simple_bar_chart(
+            list(share_by_type.index), list(share_by_type.values),
+            "Share of total revenue by shopper type", "% of revenue", "{:.0f}%",
+            highlight=["The Big Spender"]))
+    with right:
+        st.write(f"Big Spenders are **{count_share['The Big Spender']:.0f}%** of customers "
+                 f"but bring in **{share_by_type['The Big Spender']:.0f}%** of revenue. "
+                 "Those are the customers a store most wants to keep happy.")
+
+    # --- 8. A column with no signal -------------------------------
+    st.subheader("8. Not every column means something")
+    st.write(f"`days_since_last_purchase` has a correlation of at most "
+             f"**{numbers['days_max_abs_corr']:.3f}** with any other column, which is basically "
+             "zero. Reading the generator script confirmed it's purely random, so we left "
+             "it out of the clustering. Electronics, on the other hand, cost "
+             f"**{numbers['electronics_vs_next']:.1f}×** as much as the next most expensive "
+             f"category ({numbers['category_price'].index[1]}), so a handful of electronics "
+             "purchases can dominate a customer's total spend.")
+
+
 def show_data_page(df):
     """
     Draw the Data page: preview, data types, missing values,
@@ -326,6 +501,7 @@ def show_explore_page(df):
     Returns:
         None
     """
+    # REQUIREMENT: interactive dashboard (every chart follows the sidebar filters)
     st.title("📊 Explore the data")
     filtered = sidebar_filters(df)
 
@@ -600,6 +776,7 @@ def show_quiz_page():
     Returns:
         None
     """
+    # REQUIREMENT: creativity - personalised quiz using all three models
     st.title("🛍️ What Kind of Shopper Are You?")
     st.write("Answer 8 quick questions. All three of our models (clustering, "
              "decision tree and regression) team up to describe your shopping style.")
@@ -726,11 +903,13 @@ def main():
         return
 
     # REQUIREMENT: list
-    pages = ["Data", "Explore", "Segments", "Predictions", "Shopper Quiz"]
+    pages = ["Home", "Data", "Explore", "Segments", "Predictions", "Shopper Quiz", "Insights"]
     page = st.sidebar.radio("Go to", pages)
 
     # REQUIREMENT: if/elif/else (page routing)
-    if page == "Data":
+    if page == "Home":
+        show_home_page(df)
+    elif page == "Data":
         show_data_page(df)
     elif page == "Explore":
         show_explore_page(df)
@@ -740,6 +919,8 @@ def main():
         show_predictions_page()
     elif page == "Shopper Quiz":
         show_quiz_page()
+    elif page == "Insights":
+        show_insights_page(df)
     else:
         st.error("Unknown page")
 

@@ -77,6 +77,7 @@ def scale_features(customers):
     Returns:
         tuple: (fitted StandardScaler, NumPy array of scaled values).
     """
+    # REQUIREMENT: data preprocessing (feature scaling)
     scaler = StandardScaler()
     scaled = scaler.fit_transform(customers[CLUSTER_FEATURES])
     return scaler, scaled
@@ -96,6 +97,7 @@ def run_kmeans(scaled, k):
     """
     # n_init=10: try 10 different random starting points and keep the best,
     # random_state: so all three of us get exactly the same clusters.
+    # REQUIREMENT: ALGORITHM 1 - k-means clustering
     model = KMeans(n_clusters=k, random_state=RANDOM_SEED, n_init=10)
     model.fit(scaled)
     return model

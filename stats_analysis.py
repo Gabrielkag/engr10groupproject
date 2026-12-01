@@ -88,6 +88,7 @@ def summary_stats(df, columns=NUMERIC_COLUMNS):
     Returns:
         pandas.DataFrame: one row per column, one column per statistic.
     """
+    # REQUIREMENT: statistical metrics
     rows = []
     for column in columns:
         # REQUIREMENT: NumPy arrays
@@ -117,6 +118,7 @@ def compare_groups(df, group_column, order=None):
         pandas.DataFrame: one row per group with transactions, revenue,
         average unit price, items per order, satisfaction and return rate.
     """
+    # REQUIREMENT: comparative analysis
     work = df.copy()
     work["order_id"] = order_ids(work)
     grouped = work.groupby(group_column)
@@ -152,6 +154,7 @@ def correlation_matrix(df, columns=NUMERIC_COLUMNS):
     Returns:
         pandas.DataFrame: square table of correlations from -1 to 1.
     """
+    # REQUIREMENT: patterns & correlations
     work = df[columns].copy()
     work["was_returned"] = df["was_returned"].astype(int)
     return work.corr()
@@ -303,3 +306,51 @@ def holiday_price_effect(df):
     })
     table["change_%"] = (table["nov_dec"] / table["other_months"] - 1) * 100
     return table.round(2)
+
+
+def insight_numbers(df):
+    """
+    Calculate every number quoted on the Insights page, so none of the
+    findings are hard-coded - if the data changed, the text would too.
+
+    Parameters:
+        df (pandas.DataFrame): the cleaned data.
+
+    Returns:
+        dict: the numbers behind each finding.
+    """
+    income = compare_groups(df, "income_bracket")
+    payment = percent_crosstab(df, "age_group", "payment_method")
+    channel = percent_crosstab(df, "location", "purchase_channel")
+    returns_by_rating = df.groupby("customer_satisfaction")["was_returned"].mean() * 100
+    low_rating = df["customer_satisfaction"] <= 2
+    holiday = holiday_price_effect(df)
+    category_price = df.groupby("category")["unit_price"].mean().sort_values(ascending=False)
+    corr = correlation_matrix(df)
+
+    young = ["18-24", "25-34", "35-44"]
+    older = ["45-54", "55-64", "65+"]
+
+    # days_since_last_purchase: its largest correlation with any other column
+    days_corr = corr["days_since_last_purchase"].drop("days_since_last_purchase")
+
+    return {
+        "items_low_income": float(income.loc["0-25K", "items_per_order"]),
+        "items_high_income": float(income.loc["100K+", "items_per_order"]),
+        "mobile_young": float(payment.loc[young, "Mobile Payment"].mean()),
+        "mobile_older": float(payment.loc[older, "Mobile Payment"].mean()),
+        "phone_rural": float(channel.loc["Rural", "Phone Order"]),
+        "phone_other": float(channel.loc[["Urban", "Suburban"], "Phone Order"].mean()),
+        "instore_suburban": float(channel.loc["Suburban", "In-store"]),
+        "instore_urban": float(channel.loc["Urban", "In-store"]),
+        "return_low_rating": float(df.loc[low_rating, "was_returned"].mean() * 100),
+        "return_high_rating": float(df.loc[~low_rating, "was_returned"].mean() * 100),
+        "returns_by_rating": returns_by_rating,
+        "holiday_min_change": float(holiday["change_%"].min()),
+        "holiday_max_change": float(holiday["change_%"].max()),
+        "holiday_table": holiday,
+        "category_price": category_price,
+        "electronics_vs_next": float(category_price.iloc[0] / category_price.iloc[1]),
+        "days_max_abs_corr": float(days_corr.abs().max()),
+        "satisfaction_return_corr": float(corr.loc["customer_satisfaction", "was_returned"]),
+    }

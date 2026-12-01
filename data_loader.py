@@ -118,6 +118,7 @@ def clean_data(df, verbose=False):
     # about 3,000 rows *looked* empty even though the data was fine.
     # Filling them with "No Membership" restores the real meaning.
     if "membership_level" in df.columns:
+        # REQUIREMENT: handle missing values
         df["membership_level"] = df["membership_level"].fillna(NO_MEMBERSHIP_LABEL)
 
     if verbose:
@@ -167,6 +168,7 @@ def remove_outliers(df, max_quantity=MAX_QUANTITY):
     Returns:
         pandas.DataFrame: only the rows with a valid quantity.
     """
+    # REQUIREMENT: handle outliers
     return df[df["quantity"] <= max_quantity].copy()
 
 

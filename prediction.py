@@ -65,6 +65,7 @@ def train_return_tree(df):
 
     # max_depth keeps the tree small enough to read; min_samples_leaf
     # stops it from making tiny leaves that just memorise noise.
+    # REQUIREMENT: ALGORITHM 2 - decision tree classification
     model = DecisionTreeClassifier(max_depth=TREE_MAX_DEPTH,
                                    min_samples_leaf=TREE_MIN_LEAF,
                                    random_state=RANDOM_SEED)
@@ -218,6 +219,7 @@ def train_price_regression(df):
     X_train, X_test, y_train, y_test = train_test_split(
         inputs, target, test_size=TEST_SIZE, random_state=RANDOM_SEED)
 
+    # REQUIREMENT: ALGORITHM 3 - regression analysis
     model = LinearRegression()
     model.fit(X_train, y_train)
 

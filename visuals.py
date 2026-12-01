@@ -13,8 +13,14 @@ Matplotlib plot types used (REQUIREMENT: at least 3 Matplotlib plot types):
     5. scatter     - cluster_scatter, predicted_vs_actual
 """
 
+import sys
+
 import matplotlib
-matplotlib.use("Agg")  # draw charts without opening a window (needed for web apps)
+# In the web app, draw charts without opening a window ("Agg" backend).
+# Inside Jupyter (ipykernel is loaded) we keep Jupyter's own backend so
+# the charts show up under each notebook cell.
+if "ipykernel" not in sys.modules:
+    matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import plotly.express as px
@@ -476,5 +482,47 @@ def discount_comparison_chart(coefficients):
     ax.set_ylabel("Discount vs no membership (%)")
     ax.set_title("Did the regression discover the membership discounts?")
     ax.legend(fontsize=8)
+    fig.tight_layout()
+    return fig
+
+
+# =================================================================
+# General-purpose chart (used on the Insights page)
+# =================================================================
+def simple_bar_chart(labels, values, title, ylabel, value_format="{:.1f}",
+                     highlight=None):
+    """
+    Vertical bar chart with the value written on top of each bar.
+
+    Parameters:
+        labels (list): bar labels.
+        values (list): bar heights.
+        title (str): chart title.
+        ylabel (str): y-axis label.
+        value_format (str): how to write each value, e.g. "{:.1f}%".
+        highlight (list or None): labels to draw in the accent color.
+
+    Returns:
+        matplotlib.figure.Figure: the finished chart.
+    """
+    # REQUIREMENT: Matplotlib plot type 2 - bar chart
+    colors = []
+    for label in labels:
+        if highlight is not None and label in highlight:
+            colors.append(ACCENT_COLOR)
+        else:
+            colors.append(PRIMARY_COLOR)
+
+    fig, ax = plt.subplots(figsize=(6, 3.5))
+    positions = np.arange(len(labels))
+    ax.bar(positions, values, color=colors)
+    for position, value in zip(positions, values):
+        ax.text(position, value, value_format.format(value), ha="center",
+                va="bottom", fontsize=8)
+    ax.set_xticks(positions)
+    ax.set_xticklabels([str(label) for label in labels], rotation=30, ha="right")
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.margins(y=0.15)
     fig.tight_layout()
     return fig
